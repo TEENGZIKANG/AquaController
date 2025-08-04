@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Gyro & Accelerometer Demo</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <style>
+    body { font-family: system-ui,-apple-system,BlinkMacSystemFont,sans-serif; padding: 1rem; max-width: 600px; margin: auto; }
+    pre { background:#f0f0f0; padding:10px; border-radius:6px; overflow-x:auto; }
+    button { padding: .5rem 1rem; font-size: 1rem; margin-bottom:1rem; }
+    .status { margin: .5rem 0; }
+    .grid { display: flex; gap:1rem; flex-wrap: wrap; }
+    .card { flex:1 1 280px; padding: 1rem; border:1px solid #ccc; border-radius:8px; }
+  </style>
+</head>
+<body>
+  <h1>Gyroscope & Accelerometer</h1>
+  <p>This page reads motion/orientation sensors. Requires HTTPS and user interaction on some platforms (iOS).</p>
+
+  <div class="status" id="permission-status">Permission not requested yet.</div>
+  <button id="start-btn">Enable Motion Sensors</button>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Accelerometer</h2>
+      <pre id="accel">Waiting...</pre>
+    </div>
+    <div class="card">
+      <h2>Rotation Rate</h2>
+      <pre id="rot">Waiting...</pre>
+    </div>
+    <div class="card">
+      <h2>Orientation</h2>
+      <pre id="orient">Waiting...</pre>
+    </div>
+  </div>
+
+  <script>
+    const statusEl = document.getElementById("permission-status");
+    const accelEl = document.getElementById("accel");
+    const rotEl = document.getElementById("rot");
+    const orientEl = document.getElementById("orient");
+    const startBtn = document.getElementById("start-btn");
+
+    function format(v) {
+      if (v === null || v === undefined) return "n/a";
+      return v.toFixed(3);
+    }
+
+    function updateAccel(e) {
+      const a = e.acceleration;
+      accelEl.textContent = 
+        `X: ${format(a.x)}\nY: ${format(a.y)}\nZ: ${format(a.z)}`;
+    }
+
+    function updateRotation(e) {
+      const r = e.rotationRate;
+      rotEl.textContent =
+        `Alpha (Z): ${format(r.alpha)}\nBeta (X): ${format(r.beta)}\nGamma (Y): ${format(r.gamma)}`;
+    }
+
+    function updateOrientation(e) {
+      orientEl.textContent =
+        `Alpha (Z): ${format(e.alpha)}\nBeta (X): ${format(e.beta)}\nGamma (Y): ${format(e.gamma)}`;
+    }
+
+    async function enableSensors() {
+      // iOS 13+ requires explicit permission via API
+      if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
+        try {
+          const resp1 = await DeviceMotionEvent.requestPermission();
+          const resp2 = await DeviceOrientationEvent.requestPermission();
+          if (resp1 === "granted" && resp2 === "granted") {
+            statusEl.textContent = "Permission granted.";
+            window.addEventListener("devicemotion", (e) => {
+              updateAccel(e);
+              updateRotation(e);
+            });
+            window.addEventListener("deviceorientation", updateOrientation);
+          } else {
+            statusEl.textContent = "Permission denied for motion/orientation.";
+          }
+        } catch (err) {
+          statusEl.textContent = "Error requesting permission: " + err;
+        }
+      } else {
+        // Non-iOS or older: just attach listeners
+        statusEl.textContent = "No explicit permission API, listening directly.";
+        window.addEventListener("devicemotion", (e) => {
+          updateAccel(e);
+          updateRotation(e);
+        });
+        window.addEventListener("deviceorientation", updateOrientation);
+      }
+    }
+
+    startBtn.addEventListener("click", () => {
+      enableSensors();
+      startBtn.disabled = true;
+    });
+  </script>
+</body>
+</html>
